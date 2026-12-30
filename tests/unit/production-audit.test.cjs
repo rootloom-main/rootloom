@@ -188,3 +188,64 @@ test('finalization requires matching owner, amount, currency and capture before 
     await assert.rejects(new PaymentService(db).finalizePayment({userId,source:'browser',signature:'mock'}),expected);
   }
 });
+
+test('an authorized admin can export synthetic rows through the guarded action', async () => {
+  const query={from:()=>query,select:()=>query,order:async()=>({data:[
+    {full_name:'Fixture',role:'user',created_at:'2026-01-01',orders:[{count:2}]}
+  ]})};
+  const customer=load('app/admin/customers/customer-actions.ts',{
+    '@/lib/utils/auth':{isAdmin:async()=>true},
+    '@/lib/supabase/server':{createAdminClient:()=>query},
+    'next/cache':{}, resend:{Resend:class {}},
+  });
+  const result=await customer.getAllCustomersForExport();
+  assert.equal(result.success,true);
+  assert.equal(result.data[0].Orders,2);
+});
+
+test('replayed captures record one completion and a failed payment write propagates', async () => {
+  let completed=0, paid=false, writeFails=true;
+  const payment={id:'attempt',user_id:'u',order_id:'order',amount:10,currency:'INR'};
+  const db={from:()=>{
+    let writing=false;
+    const q={select:()=>q,eq:()=>q,neq:()=>q,update:()=>{writing=true;return q;},maybeSingle:async()=>{
+      if(!writing)return {data:payment};
+      if(writeFails)throw Error('write unavailable');
+      if(paid)return {data:null};
+      paid=true;
+      return {data:{id:'attempt'}};
+    }};
+    return q;
+  },rpc:async()=>({data:{order_number:'fixture'}}),auth:{admin:{getUserById:async()=>({data:{user:null}})}}};
+  const {PaymentService}=load('lib/payments/service.ts',{
+    'server-only':{},'@/lib/email':{},'@/lib/whatsapp':{},'@/lib/coupon':{},
+    '@/lib/ops-events':{recordOpsEvent:async()=>{completed++;}},
+    '@/lib/payments/providers':{getPaymentProvider:()=>({verifyPayment:async()=>({
+      amount:10,currency:'INR',status:'captured',providerOrderId:'o',providerPaymentId:'p'
+    })})},
+  });
+  const service=new PaymentService(db);
+  const verify=()=>service.finalizePayment({userId:'u',source:'browser',signature:'fixture'});
+  await assert.rejects(verify(),/write unavailable/);
+  assert.equal(completed,0);
+  writeFails=false;
+  const orders=await Promise.all([verify(),verify()]);
+  assert.equal(completed,1);
+  assert.ok(orders.every(order=>order.orderNumber==='fixture'));
+});
+
+test('failure reporting handles invalid input, unavailable writes and unmatched attempts', async () => {
+  for(const [body,status] of [['{',400],['{}',400],['{"providerOrderId":"unknown"}',404],['{"providerOrderId":"unavailable"}',500]]){
+    const {POST}=load('app/api/payments/failure/route.ts',{
+      '@/lib/utils/auth':{createSSRClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'u'}}})}})},
+      '@/lib/supabase/admin':{createAdminClient:()=>({})},
+      '@/lib/payments/service':{PaymentService:class {async recordFailure(input){
+        if(input.providerOrderId==='unavailable') throw Error('private details');
+        return null;
+      }}},
+    },{error(){}});
+    const result=await POST(new Request(request.url,{method:'POST',body}));
+    assert.equal(result.status,status);
+    assert.doesNotMatch(await result.text(),/private details/);
+  }
+});
