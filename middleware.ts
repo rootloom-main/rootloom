@@ -8,16 +8,16 @@ function getContentSecurityPolicy(request: NextRequest) {
   const isHttp = request.nextUrl.protocol === 'http:';
   const directives = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com https://v2.posthog.com https://us-assets.i.posthog.com https://www.googletagmanager.com blob:",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com https://v2.posthog.com https://us-assets.i.posthog.com https://www.googletagmanager.com https://connect.facebook.net blob:",
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://fonts.googleapis.com",
     "img-src 'self' blob: data: https: https://*.razorpay.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self' https://*.razorpay.com",
-    "frame-src 'self' https://*.razorpay.com https://www.googletagmanager.com",
-    "child-src 'self' https://*.razorpay.com https://www.googletagmanager.com",
+    "form-action 'self' https://*.razorpay.com https://www.facebook.com",
+    "frame-src 'self' https://*.razorpay.com https://www.googletagmanager.com https://www.facebook.com",
+    "child-src 'self' https://*.razorpay.com https://www.googletagmanager.com https://www.facebook.com",
     "connect-src 'self' wss: https: https://*.razorpay.com https://us.i.posthog.com blob:",
   ];
 

@@ -51,8 +51,8 @@ export function SuccessAnalytics({
         }
     }, [recoveredVia, retryCount]);
 
-    // Send the purchase to GA4 once per order, even if this page is refreshed or reopened.
-    // This goes straight to the GA4 property loaded by GTM, so do not add a GA4 purchase tag in GTM too.
+    // Send the purchase to GA4 and the Meta Pixel once per order, even if this page is refreshed or reopened.
+    // Both are sent from here, so do not add GA4 or Meta purchase tags in GTM too.
     useEffect(() => {
         if (!purchaseEvent || hasPushedPurchase.current) {
             return;
@@ -67,11 +67,10 @@ export function SuccessAnalytics({
             // Storage can be blocked; GA4 also de-duplicates by transaction_id.
         }
 
-        const w = window as Window & { dataLayer?: unknown[] };
+        const w = window as Window & { dataLayer?: unknown[]; fbq?: (...args: unknown[]) => void };
         const dataLayer = (w.dataLayer = w.dataLayer || []);
         // Google only recognises gtag commands pushed as an `arguments` object, not as an array.
         function gtag(..._args: unknown[]) {
-            // eslint-disable-next-line prefer-rest-params
             dataLayer.push(arguments);
         }
         gtag('event', purchaseEvent.event, {
@@ -79,6 +78,16 @@ export function SuccessAnalytics({
             payment_type: purchaseEvent.payment_type,
             ...purchaseEvent.ecommerce,
         });
+
+        const { transaction_id, value, currency, items } = purchaseEvent.ecommerce;
+        w.fbq?.('track', 'Purchase', {
+            value,
+            currency,
+            content_type: 'product',
+            content_ids: items.map((item) => item.item_id),
+            contents: items.map((item) => ({ id: item.item_id, quantity: item.quantity, item_price: item.price })),
+            num_items: items.reduce((sum, item) => sum + item.quantity, 0),
+        }, { eventID: transaction_id });
     }, [purchaseEvent]);
 
     // Track search-to-purchase conversions
