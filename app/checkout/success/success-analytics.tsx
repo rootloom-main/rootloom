@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useCart } from '@/components/providers/cart-provider';
 import { captureEvent } from '@/lib/analytics/capture';
-import type { PurchaseEvent } from '@/lib/analytics/purchase';
+import { GA4_MEASUREMENT_ID, type PurchaseEvent } from '@/lib/analytics/purchase';
 
 export function SuccessAnalytics({
     recoveredVia,
@@ -51,7 +51,8 @@ export function SuccessAnalytics({
         }
     }, [recoveredVia, retryCount]);
 
-    // Send the purchase to GTM once per order, even if this page is refreshed or reopened
+    // Send the purchase to GA4 once per order, even if this page is refreshed or reopened.
+    // This goes straight to the GA4 property loaded by GTM, so do not add a GA4 purchase tag in GTM too.
     useEffect(() => {
         if (!purchaseEvent || hasPushedPurchase.current) {
             return;
@@ -67,9 +68,17 @@ export function SuccessAnalytics({
         }
 
         const w = window as Window & { dataLayer?: unknown[] };
-        w.dataLayer = w.dataLayer || [];
-        w.dataLayer.push({ ecommerce: null });
-        w.dataLayer.push(purchaseEvent);
+        const dataLayer = (w.dataLayer = w.dataLayer || []);
+        // Google only recognises gtag commands pushed as an `arguments` object, not as an array.
+        function gtag(..._args: unknown[]) {
+            // eslint-disable-next-line prefer-rest-params
+            dataLayer.push(arguments);
+        }
+        gtag('event', purchaseEvent.event, {
+            send_to: GA4_MEASUREMENT_ID,
+            payment_type: purchaseEvent.payment_type,
+            ...purchaseEvent.ecommerce,
+        });
     }, [purchaseEvent]);
 
     // Track search-to-purchase conversions

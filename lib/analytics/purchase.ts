@@ -1,3 +1,6 @@
+/** GA4 property loaded by the site's GTM container. */
+export const GA4_MEASUREMENT_ID = 'G-WM7TSW3FQP';
+
 export type PurchaseEvent = {
   event: 'purchase';
   payment_type: 'cod' | 'online';
@@ -20,7 +23,7 @@ export type PurchaseEvent = {
 const first = (value: any) => (Array.isArray(value) ? value[0] : value);
 
 /**
- * Builds the GA4 purchase event for GTM, or null when the order must not count as a sale:
+ * Builds the GA4 purchase event, or null when the order must not count as a sale:
  * viewed by someone other than its owner, cancelled, or an online order that is not paid yet.
  * COD orders stay `pending` until delivery, so they are recognised by their COD_ payment id.
  */
