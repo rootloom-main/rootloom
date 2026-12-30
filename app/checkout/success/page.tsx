@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { CheckCircle2, Package, ExternalLink } from 'lucide-react';
 import { SuccessAnalytics } from './success-analytics';
 import { createSSRClient } from '@/lib/utils/auth';
+import { buildPurchaseEvent } from '@/lib/analytics/purchase';
 import { isConfirmedOrder } from '@/lib/payments/confirmed-order';
 
 export default async function CheckoutSuccessPage({
@@ -24,7 +25,10 @@ export default async function CheckoutSuccessPage({
         redirect('/auth/login?next=' + encodeURIComponent('/checkout/success?orderNumber=' + encodeURIComponent(orderNumber)));
     }
     const { data: order, error } = await supabase.from('orders')
-        .select('status, payment_status, payment_id, order_items(product_id)')
+        .select(`
+            id, user_id, order_number, status, payment_status, payment_id, total, shipping_cost, coupon_code,
+            order_items(product_id, quantity, price, product:products(name), variant:product_variants(size, color))
+        `)
         .eq('user_id', user.id)
         .eq('order_number', orderNumber)
         .maybeSingle();
@@ -50,6 +54,7 @@ export default async function CheckoutSuccessPage({
                 recoveredVia={resolvedSearchParams.recovered_via}
                 retryCount={resolvedSearchParams.retry_count}
                 productIds={productIds}
+                purchaseEvent={buildPurchaseEvent(order, user.id)}
             />
             <div className="mx-auto max-w-3xl">
                 <div className="overflow-hidden rounded-sm border-t-8 border-green-600 bg-white shadow-sm">

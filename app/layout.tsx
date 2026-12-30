@@ -122,6 +122,29 @@ const websiteJsonLd = {
 	},
 };
 
+const GTM_ID = 'GTM-PLLMF8J2';
+
+// GA4 is configured inside this GTM container, so do not add a separate gtag.js snippet.
+const gtmScript = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','${GTM_ID}');`;
+
+const META_PIXEL_ID = '29790787317251638';
+
+// The Pixel is installed here, so do not add it again as a GTM tag.
+const metaPixelScript = `!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '${META_PIXEL_ID}');
+fbq('track', 'PageView');`;
+
 export default function RootLayout({
 	children,
 }: {
@@ -130,6 +153,8 @@ export default function RootLayout({
 	return (
 		<html lang="en" suppressHydrationWarning>
 			<head>
+				<script dangerouslySetInnerHTML={{ __html: gtmScript }} />
+				<script dangerouslySetInnerHTML={{ __html: metaPixelScript }} />
 				<script
 					type="application/ld+json"
 					dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
@@ -144,6 +169,25 @@ export default function RootLayout({
 				/>
 			</head>
 			<body className="min-h-screen bg-background font-sans antialiased">
+				<noscript>
+					<iframe
+						src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+						title="Google Tag Manager"
+						height="0"
+						width="0"
+						style={{ display: 'none', visibility: 'hidden' }}
+					/>
+				</noscript>
+				<noscript>
+					{/* eslint-disable-next-line @next/next/no-img-element */}
+					<img
+						src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
+						alt=""
+						height="1"
+						width="1"
+						style={{ display: 'none' }}
+					/>
+				</noscript>
 				<ServiceWorkerCleanup />
 				<SupabaseAuthProvider>
 					<WishlistProvider>
