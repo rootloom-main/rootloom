@@ -115,7 +115,7 @@ export async function middleware(request: NextRequest) {
 
   // Without a Supabase session cookie there is no user session to validate.
   if (!hasSupabaseAuthCookie(request.cookies.getAll())) {
-    const isProtectedRoute = path.startsWith('/admin') || path.startsWith('/account') || path === '/checkout';
+    const isProtectedRoute = path.startsWith('/admin') || path.startsWith('/account') || path === '/checkout' || path === '/checkout/success';
     if (isProtectedRoute) {
       const redirectUrl = new URL('/auth/login', request.url);
       redirectUrl.searchParams.set('next', path + request.nextUrl.search);
@@ -159,7 +159,7 @@ export async function middleware(request: NextRequest) {
   const isAuthRoute = request.nextUrl.pathname.startsWith('/auth');
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin');
   const isAccountRoute = request.nextUrl.pathname.startsWith('/account');
-  const isCheckoutRoute = request.nextUrl.pathname === '/checkout';
+  const isCheckoutRoute = path === '/checkout' || path === '/checkout/success';
 
   const authPath = request.nextUrl.pathname;
   const authRoutesAllowedWhenSignedIn = [

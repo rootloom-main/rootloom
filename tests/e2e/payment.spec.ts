@@ -13,12 +13,12 @@ test.describe('Checkout and Payment Surfaces', () => {
     await expect(page).toHaveURL(/\/(account\/orders|auth\/login)/);
   });
 
-  test('renders the success page with order details from the query string', async ({ page }) => {
+  test('a query string alone cannot confirm an anonymous order', async ({ page }) => {
+    const response = await page.request.get('/checkout/success?orderNumber=ORD-TEST-123', { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
     await page.goto('/checkout/success?orderNumber=ORD-TEST-123');
-
-    await expect(page.getByRole('main').getByText('ORD-TEST-123')).toBeVisible();
-    await expect(page.getByRole('button', { name: /review or edit orders/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /continue shopping/i })).toBeVisible();
+    await expect(page).toHaveURL(/\/auth\/login/);
+    await expect(page.getByRole('heading', { name: /order placed/i })).toHaveCount(0);
   });
 
   test('does not claim no charge was made while payment verification is uncertain', async ({ page }) => {

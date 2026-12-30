@@ -39,8 +39,8 @@ export function ProductShowcase({
     return (
         <section className={cn("py-12 md:py-24", className)}>
             <div className="container mx-auto px-6">
-                <div className={cn("flex justify-between items-end mb-8 md:mb-12 gap-4", headerClassName)}>
-                    <div className="flex-1">
+                <div className={cn("flex flex-wrap justify-between items-end mb-8 md:mb-12 gap-4", headerClassName)}>
+                    <div className="min-w-0 flex-auto [overflow-wrap:anywhere] md:flex-1">
                         {subtitle && (
                             <span className="text-[10px] md:text-sm font-black tracking-[0.4em] text-[#ff00ff] uppercase mb-4 block drop-shadow-sm">
                                 {subtitle}

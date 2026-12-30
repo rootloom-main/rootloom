@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendAbandonedCartEmail } from '@/lib/email';
@@ -71,6 +72,7 @@ export async function GET(req: Request) {
         const carts = (cartData || []) as CartReminder[];
         const nudges = (nudgeData || []) as CouponNudge[];
 
+        let failed = 0;
         let emailsSent = 0;
         let couponNudgesSent = 0;
         let whatsappSent = 0;
@@ -116,6 +118,7 @@ export async function GET(req: Request) {
 
             const completed = emailOk || whatsappOk;
             await completeDispatch(supabase, cart.dispatch_key, completed ? 'sent' : 'failed', failure);
+            if (!completed) failed += 1;
             if (emailOk) emailsSent += 1;
             if (whatsappOk) whatsappSent += 1;
         }
@@ -138,9 +141,15 @@ export async function GET(req: Request) {
             }
 
             await completeDispatch(supabase, coupon.dispatch_key, didSend ? 'sent' : 'failed', failure);
+            if (!didSend) failed += 1;
             if (didSend) couponNudgesSent += 1;
         }
 
+        if (failed) {
+            return serverFailure('reminders.delivery_failed', 'Reminder delivery incomplete', 502, {
+                failed, emailsSent, whatsappSent, couponNudgesSent,
+            });
+        }
         return NextResponse.json({
             success: true,
             processedCarts: carts.length,
@@ -149,13 +158,12 @@ export async function GET(req: Request) {
             processedCouponNudges: nudges.length,
             couponNudgesSent,
         });
-    } catch (error: any) {
-        console.error('Abandoned cart cron error:', error);
+    } catch {
         await recordOpsEvent({
             eventType: 'growth.abandoned_cart_recovery',
             status: 'failed',
-            metadata: { message: error.message || 'cron_failed' },
+            metadata: { message: 'cron_failed' },
         });
-        return NextResponse.json({ error: 'Failed to process abandoned cart notifications' }, { status: 500 });
+        return serverFailure('reminders.exception', 'Failed to process abandoned cart notifications');
     }
 }

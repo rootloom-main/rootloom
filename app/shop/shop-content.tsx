@@ -232,7 +232,7 @@ export function ShopContent({
 
       <div className="flex-1 min-w-0">
         {/* Mobile: Horizontal Category Pills */}
-        <div className="md:hidden mb-4 -mx-4 px-4">
+        <div className="md:hidden mb-4 -mx-3 px-3 sm:-mx-4 sm:px-4">
           <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-2">
             {allCategories.map((cat) => (
               <button

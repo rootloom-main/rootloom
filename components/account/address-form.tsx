@@ -41,7 +41,7 @@ export function AddressForm({ initialData }: AddressFormProps) {
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
 
-    const form = useForm<AddressFormData>({
+    const form = useForm<z.input<typeof addressSchema>, unknown, z.output<typeof addressSchema>>({
         resolver: zodResolver(addressSchema),
         defaultValues: initialData ? {
             ...initialData,

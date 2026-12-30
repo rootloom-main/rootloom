@@ -35,7 +35,7 @@ const productSchema = z.object({
     slug: z.string().min(1, 'Slug is required'),
     description: z.string().optional(),
     category_id: z.string().min(1, 'Category is required'),
-    base_price: z.coerce.number().min(0, 'Price must be positive'),
+    base_price: z.coerce.number<string | number>().min(0, 'Price must be positive'),
     featured: z.boolean().default(false),
     status: z.enum(['draft', 'active', 'archived']).default('draft'),
     metadata: z.object({
@@ -54,7 +54,7 @@ const productSchema = z.object({
             z.object({
                 size: z.string().min(1, 'Size is required'),
                 color: z.string().min(1, 'Color is required'),
-                stock: z.coerce.number().min(0, 'Stock must be positive'),
+                stock: z.coerce.number<string | number>().min(0, 'Stock must be positive'),
                 sku: z.string().optional(),
             })
         )
@@ -87,7 +87,7 @@ export function ProductForm({ initialData, categories, collections }: ProductFor
         initialData?.collection_products?.map((cp: any) => cp.collection_id) || []
     );
 
-    const form = useForm<ProductFormValues>({
+    const form = useForm<z.input<typeof productSchema>, unknown, ProductFormValues>({
         resolver: zodResolver(productSchema),
         defaultValues: initialData
             ? {

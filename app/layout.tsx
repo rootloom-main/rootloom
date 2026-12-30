@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/utils/json-ld';
 import type { Metadata } from 'next';
 import './globals.css';
 import { StoreShell } from '@/components/layout/store-shell';
@@ -131,15 +132,15 @@ export default function RootLayout({
 			<head>
 				<script
 					type="application/ld+json"
-					dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+					dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
 				/>
 				<script
 					type="application/ld+json"
-					dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+					dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd) }}
 				/>
 				<script
 					type="application/ld+json"
-					dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
+					dangerouslySetInnerHTML={{ __html: serializeJsonLd(localBusinessJsonLd) }}
 				/>
 			</head>
 			<body className="min-h-screen bg-background font-sans antialiased">

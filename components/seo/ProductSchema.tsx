@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/utils/json-ld';
 import React from 'react';
 
 export interface ProductSchemaProps {
@@ -178,7 +179,7 @@ export function ProductSchema({
     <script
       id={`jsonld-product-${product.id}`}
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }}
     />
   );
 }
@@ -203,7 +204,7 @@ export function BreadcrumbSchema({ items }: BreadcrumbSchemaProps) {
     <script
       id="jsonld-breadcrumb"
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }}
     />
   );
 }

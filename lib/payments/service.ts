@@ -8,6 +8,8 @@ import { recordOpsEvent } from '@/lib/ops-events';
 import { getPaymentProvider } from '@/lib/payments/providers';
 import type { CheckoutItem, PaymentVerificationInput } from '@/lib/payments/types';
 
+export class CouponValidationError extends Error {}
+
 const ORDER_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000;
 
 type BuyNowItem = {
@@ -400,7 +402,7 @@ export class PaymentService {
         });
 
         if (!couponResult.success) {
-          throw new Error(couponResult.message);
+          throw new CouponValidationError(couponResult.message);
         }
 
         discountAmount = couponResult.discountAmount || 0;
@@ -516,9 +518,10 @@ export class PaymentService {
       .from('payments' as any)
       .select('*')
       .eq('razorpay_order_id', verified.providerOrderId)
-      .single();
+      .maybeSingle();
 
-    if (error || !payment) {
+    if (error) throw error;
+    if (!payment) {
       throw new Error('Payment attempt not found');
     }
 
@@ -526,11 +529,11 @@ export class PaymentService {
       throw new Error('Payment attempt not found');
     }
 
-    if (verified.amount !== -1 && (Number(payment.amount) !== Number(verified.amount) || payment.currency !== verified.currency)) {
+    if (Number(payment.amount) !== verified.amount || payment.currency !== verified.currency) {
       throw new Error('Payment amount mismatch');
     }
 
-    if (!['captured', 'authorized'].includes(verified.status)) {
+    if (verified.status !== 'captured') {
       throw new Error('Payment has not been completed');
     }
 
@@ -578,7 +581,14 @@ export class PaymentService {
       order = atomicOrder;
     }
 
-    await this.supabase
+    const finalizedOrder = Array.isArray(order) ? order[0] : order;
+    if (!finalizedOrder?.order_number && !payment.metadata?.order_number) {
+      throw new Error('Payment confirmation missing order reference');
+    }
+
+    // Browser and webhook can finish concurrently. Only the first successful
+    // transition owns the completion side effects. A retry can repair a failed write.
+    const { data: transition, error: transitionError } = await this.supabase
       .from('payments' as any)
       .update({
         status: 'success',
@@ -590,10 +600,12 @@ export class PaymentService {
           provider_status: verified.status,
         },
       } as any)
-      .eq('id', payment.id);
-
-    const finalizedOrder = Array.isArray(order) ? order[0] : order;
-
+      .eq('id', payment.id)
+      .neq('status', 'success')
+      .select('id')
+      .maybeSingle();
+    if (transitionError) throw transitionError;
+    // The notification has its own atomic claim, so a retry can recover a stopped worker.
     const { data: orderUser } = await this.supabase.auth.admin.getUserById(payment.user_id);
     if (orderUser?.user) {
       // Send notifications in the background (non-blocking)
@@ -601,8 +613,7 @@ export class PaymentService {
         .catch((error) => console.error('[Payments] Failed to send order notification in background', error));
     }
 
-    // Log operational events in the background (non-blocking)
-    recordOpsEvent({
+    if (transition) await recordOpsEvent({
       eventType: 'payment.completed',
       status: 'success',
       userId: payment.user_id,
@@ -610,7 +621,7 @@ export class PaymentService {
       paymentId: verified.providerPaymentId,
       reference: verified.providerOrderId,
       metadata: { source: input.source },
-    }).catch((error) => console.error('[Payments] Failed to record completed event in background', error));
+    });
 
     return {
       orderId: payment.order_id,
@@ -624,17 +635,20 @@ export class PaymentService {
     reason?: string | null;
     userId?: string;
   }) {
-    const { data: payment } = await this.supabase
+    const { data: payment, error: lookupError } = await this.supabase
       .from('payments' as any)
-      .select('*')
+      .select('id, order_id, user_id, status, provider, provider_payment_id')
       .eq('razorpay_order_id', input.providerOrderId)
-      .single();
+      .maybeSingle();
+    if (lookupError) throw lookupError;
 
     if (!payment || (input.userId && payment.user_id !== input.userId)) {
       return null;
     }
 
-    await this.supabase.from('payment_attempts' as any).insert({
+    if (payment.status !== 'pending') return { orderId: payment.order_id };
+
+    const { error: attemptError } = await this.supabase.from('payment_attempts' as any).insert({
       order_id: payment.order_id,
       payment_id: payment.id,
       provider: payment.provider || 'razorpay',
@@ -645,7 +659,9 @@ export class PaymentService {
       metadata: {},
     } as any);
 
-    await this.supabase
+    if (attemptError) throw attemptError;
+
+    const { data: changed, error: updateError } = await this.supabase
       .from('payments' as any)
       .update({
         status: 'failed',
@@ -653,7 +669,11 @@ export class PaymentService {
         updated_at: new Date().toISOString(),
       } as any)
       .eq('id', payment.id)
-      .eq('status', 'pending');
+      .eq('status', 'pending')
+      .select('id')
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!changed) return { orderId: payment.order_id };
 
     await recordOpsEvent({
       eventType: 'payment.failed',

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ProductService } from '@/lib/services/productService';
@@ -25,11 +26,14 @@ interface ProductPageProps {
 
 export const revalidate = 900;
 
+// Share the read between generateMetadata and the page within one render.
+const getProduct = cache((slug: string) => ProductService.getProductBySlug(slug));
+
 export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await ProductService.getProductBySlug(slug);
+  const product = await getProduct(slug);
 
   if (!product) {
     return {
@@ -54,23 +58,26 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
   const supabase = createAdminClient();
 
-  const product = await ProductService.getProductBySlug(slug);
+  const product = await getProduct(slug);
 
   if (!product) {
     notFound();
   }
 
-  const [{ data: reviews }, relatedProducts] = await Promise.all([
+  const [{ data: reviews, error: reviewError }, relatedProducts] = await Promise.all([
     supabase
       .from('reviews')
       .select(`
-        *,
+        id, rating, title, comment, images, created_at,
         profiles(full_name)
       `)
       .eq('product_id', product.id)
+      .eq('is_approved', true)
       .order('created_at', { ascending: false }),
     getRelatedProducts(product.id, product.category_id || product.category?.id),
   ]);
+
+  if (reviewError) console.error({ event: 'product.reviews_unavailable', code: reviewError.code });
 
   const hasStock = product.product_variants?.some((v: any) => (v.stock || 0) > 0);
 
@@ -120,7 +127,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           gender: product.metadata?.gender || 'Unisex',
           category: product.category?.name,
         }}
-        reviews={(reviews || []).map((r: any) => ({
+        reviews={(reviews || []).slice(0, 10).map((r: any) => ({
           id: r.id,
           author: r.profiles?.full_name || 'Verified Buyer',
           comment: r.comment || '',

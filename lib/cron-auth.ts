@@ -20,7 +20,7 @@ export function verifyCronRequest(request: Request): CronAuthResult {
             ok: false,
             response: NextResponse.json(
                 { error: 'Cron is not configured securely' },
-                { status: 500 }
+                { status: 500, headers: { 'Cache-Control': 'no-store' } }
             ),
         };
     }
@@ -29,14 +29,14 @@ export function verifyCronRequest(request: Request): CronAuthResult {
     if (authHeader !== `Bearer ${cronSecret}`) {
         return {
             ok: false,
-            response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+            response: NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } }),
         };
     }
 
     if (process.env.VERCEL === '1' && !hasVercelCronSignal(request)) {
         return {
             ok: false,
-            response: NextResponse.json({ error: 'Invalid cron source' }, { status: 403 }),
+            response: NextResponse.json({ error: 'Invalid cron source' }, { status: 403, headers: { 'Cache-Control': 'no-store' } }),
         };
     }
 

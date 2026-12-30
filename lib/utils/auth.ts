@@ -35,13 +35,13 @@ export async function getCurrentUser() {
     const { data: { user }, error } = await supabase.auth.getUser();
 
     if (error) {
-      console.warn('Auth: Error fetching Supabase user in Server Component', error.message);
+      if (error.name !== 'AuthSessionMissingError') console.warn({ event: 'auth.user_lookup_failed', status: error.status });
       return null;
     }
 
     return user;
-  } catch (error) {
-    console.error('Auth: Critical error in getCurrentUser', error);
+  } catch {
+    console.error({ event: 'auth.user_lookup_exception' });
     return null;
   }
 }

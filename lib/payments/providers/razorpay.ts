@@ -64,7 +64,7 @@ export class RazorpayProvider implements PaymentProvider {
           payload?.message ||
           `Razorpay request failed with status ${response.status}`;
 
-        console.error(`[RazorpayProvider] Attempt ${attempt} error: ${message}`);
+        console.error({ event: 'razorpay.http_error', attempt, status: response.status });
 
         if (response.status < 500 || attempt === 3) {
           throw new Error(message);
@@ -72,7 +72,7 @@ export class RazorpayProvider implements PaymentProvider {
 
         lastError = new Error(message);
       } catch (error: any) {
-        console.error(`[RazorpayProvider] Attempt ${attempt} failed: ${error.name} – ${error.message}`);
+        if (!lastError && error instanceof TypeError) console.error({ event: 'razorpay.network_error', attempt });
         lastError = error;
         if (attempt === 3 || (error instanceof Error && !['AbortError', 'TypeError'].includes(error.name))) {
           throw error;
@@ -126,19 +126,13 @@ export class RazorpayProvider implements PaymentProvider {
         .digest('hex');
 
       if (
-        expectedSignature.length !== input.signature.length ||
+        !/^[a-f0-9]{64}$/.test(input.signature) ||
         !crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(input.signature))
       ) {
         throw new Error('Invalid payment signature');
       }
 
-      return {
-        providerOrderId: input.providerOrderId,
-        providerPaymentId: input.providerPaymentId,
-        amount: -1, // Sentinel to skip amount check
-        currency: 'INR',
-        status: 'captured',
-      };
+      // The signature authenticates the IDs. Fetch the current capture state and amount.
     }
 
     const payment = await this.request<{
@@ -149,7 +143,7 @@ export class RazorpayProvider implements PaymentProvider {
       status: string;
     }>(`/payments/${encodeURIComponent(input.providerPaymentId)}`);
 
-    if (payment.order_id !== input.providerOrderId) {
+    if (payment.id !== input.providerPaymentId || payment.order_id !== input.providerOrderId) {
       throw new Error('Payment order mismatch');
     }
 
@@ -173,7 +167,7 @@ export class RazorpayProvider implements PaymentProvider {
       .update(rawBody)
       .digest('hex');
 
-    if (expectedSignature.length !== signature.length) {
+    if (!/^[a-f0-9]{64}$/.test(signature)) {
       return false;
     }
 

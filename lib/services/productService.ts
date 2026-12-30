@@ -171,11 +171,14 @@ export const ProductService = {
                 .eq('slug', slug)
                 .eq('status', 'active')
                 .is('deleted_at', null)
-                .single(),
+                .maybeSingle(),
             { slug }
         );
 
-        if (error) return null;
+        if (error) {
+            console.error({ event: 'product.lookup_failed', code: error.code });
+            throw new Error('Product lookup unavailable');
+        }
 
         if (data) {
             // Cache for 30 minutes

@@ -129,7 +129,7 @@ async function processWhatsAppBroadcast(supabase: any, job: any) {
             progress: sentResult + failedResult + unknownResult,
             last_error: unknownResult > 0 ? 'Unknown provider outcomes require reconciliation; no duplicate sends were attempted' : null,
         });
-        return { processed: claimed, sent: sentThisBatch, remaining: 0, unresolved };
+        return { processed: claimed, sent: sentThisBatch, remaining: 0, unresolved, failed: unknownResult > 0 || failedResult > 0 };
     }
 
     // Active sends in another invocation may still be in flight. Let their
@@ -142,7 +142,7 @@ async function processWhatsAppBroadcast(supabase: any, job: any) {
             : new Date().toISOString(),
         progress: sentResult + failedResult,
     });
-    return { processed: claimed, sent: sentThisBatch, remaining: pendingResult, unresolved };
+    return { processed: claimed, sent: sentThisBatch, remaining: pendingResult, unresolved, failed: claimed > sentThisBatch };
 }
 
 async function loadCampaignMessage(supabase: any, campaignId: string) {
@@ -179,7 +179,7 @@ export async function processNextJob() {
         const terminal = attempts >= Number(job.max_attempts || JOB_MAX_ATTEMPTS);
         const backoffMs = getRetryDelayMs(attempts);
         const message = error instanceof Error ? error.message : 'Unknown job error';
-        logger.error('Job failed', { id: job.id, error: message, attempts, terminal });
+        logger.error('Job failed', { attempts, terminal });
         await updateJob(supabase, job.id, {
             status: terminal ? 'failed' : 'pending',
             attempts,

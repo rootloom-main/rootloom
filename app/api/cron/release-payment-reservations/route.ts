@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { releasePaymentInventory } from '@/lib/payments/reservations';
@@ -13,6 +14,14 @@ export async function GET(request: Request) {
         return cronAuth.response;
     }
 
+    try {
+        return await releaseExpired();
+    } catch {
+        return serverFailure('reservations.exception', 'Reservation cleanup failed');
+    }
+}
+
+async function releaseExpired() {
     const supabase = createAdminClient();
     const nowIso = new Date().toISOString();
 
@@ -25,12 +34,11 @@ export async function GET(request: Request) {
         .limit(PAYMENT_RESERVATION_BATCH_SIZE) as any);
 
     if (error) {
-        console.error('[Reservations][Cron] Failed to load stale payments', error);
-        return NextResponse.json({ error: 'Failed to load stale payments' }, { status: 500 });
+        return serverFailure('reservations.query_failed', 'Failed to load stale payments');
     }
 
     let released = 0;
-    const failures: Array<{ paymentId: string; message: string }> = [];
+    let failed = 0;
 
     for (const payment of stalePayments || []) {
         try {
@@ -43,21 +51,13 @@ export async function GET(request: Request) {
             if (didRelease) {
                 released += 1;
             }
-        } catch (releaseError: any) {
-            console.error('[Reservations][Cron] Failed to release reservation', {
-                paymentId: payment.id,
-                error: releaseError,
-            });
-            failures.push({
-                paymentId: payment.id,
-                message: releaseError.message || 'Unknown release error',
-            });
+        } catch {
+            failed += 1;
         }
     }
 
-    return NextResponse.json({
-        success: true,
-        released,
-        failures,
-    });
+    if (failed) {
+        return serverFailure('reservations.partial_failure', 'Reservation cleanup incomplete', 500, { released, failed });
+    }
+    return NextResponse.json({ success: true, released, failures: [] });
 }

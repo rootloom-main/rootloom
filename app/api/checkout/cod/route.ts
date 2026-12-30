@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -45,20 +46,30 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
         }
 
-        const { addressId, couponCode, selectedItemIds, orderId = null, checkoutSource: rawCheckoutSource, buyNowItem: rawBuyNowItem } = await req.json();
+        const body = await req.json().catch(() => null);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+            return NextResponse.json({ success: false, message: 'Invalid checkout data' }, { status: 400 });
+        }
+        const { addressId, couponCode, selectedItemIds, orderId = null, checkoutSource: rawCheckoutSource, buyNowItem: rawBuyNowItem } = body;
         const checkoutSource = rawCheckoutSource === 'BUY_NOW' ? 'BUY_NOW' : 'CART';
-        const buyNowItem = checkoutSource === 'BUY_NOW' ? normalizeBuyNowItem(rawBuyNowItem) : undefined;
+        let buyNowItem: BuyNowItem | undefined;
+        try {
+            if (checkoutSource === 'BUY_NOW') buyNowItem = normalizeBuyNowItem(rawBuyNowItem);
+        } catch {
+            return NextResponse.json({ success: false, message: 'Invalid Buy Now item' }, { status: 400 });
+        }
 
         // ─── Retry existing order via COD ──────────────────────────────────
         if (orderId) {
             const { data: order, error: orderError } = await adminSupabase
                 .from('orders')
-                .select('*')
+                .select('id, order_number, payment_status, status, payment_id')
                 .eq('id', orderId)
                 .eq('user_id', user.id)
-                .single();
+                .maybeSingle();
 
-            if (orderError || !order) {
+            if (orderError) return serverFailure('cod.lookup_failed', 'Order lookup unavailable');
+            if (!order) {
                 return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
             }
 
@@ -71,7 +82,13 @@ export async function POST(req: NextRequest) {
             }
 
             const codPaymentId = `COD_${Date.now()}_${user.id.slice(0, 8)}`;
-            await adminSupabase
+            if (order.status === 'processing' && order.payment_id?.startsWith('COD_')) {
+                return NextResponse.json({ success: true, orderId: order.id, orderNumber: order.order_number });
+            }
+            if (!['pending', 'failed'].includes(order.status)) {
+                return NextResponse.json({ success: false, message: 'Order cannot be retried' }, { status: 409 });
+            }
+            const { data: updated, error: updateError } = await adminSupabase
                 .from('orders')
                 .update({
                     status: 'processing',
@@ -79,7 +96,16 @@ export async function POST(req: NextRequest) {
                     payment_id: codPaymentId,
                     updated_at: new Date().toISOString()
                 })
-                .eq('id', orderId);
+                .eq('id', orderId)
+                .eq('user_id', user.id)
+                .eq('status', order.status)
+                .eq('payment_status', order.payment_status)
+                .select('id')
+                .maybeSingle();
+            if (updateError) return serverFailure('cod.update_failed', 'Order update failed');
+            if (!updated) {
+                return NextResponse.json({ success: false, message: 'Order changed. Refresh before retrying.' }, { status: 409 });
+            }
 
             await recordOpsEvent({
                 eventType: 'payment.cod_retry',
@@ -278,16 +304,8 @@ export async function POST(req: NextRequest) {
             orderId: order.id,
             orderNumber: order.order_number,
         });
-    } catch (error: any) {
-        console.error('Error creating COD order:', error);
-        recordOpsEvent({
-            eventType: 'payment.cod',
-            status: 'failed',
-            metadata: { message: error.message || 'cod_failed' },
-        }).catch((opsError) => console.error('Failed to record COD failure ops event:', opsError));
-        return NextResponse.json(
-            { success: false, message: error.message || 'Order creation failed' },
-            { status: 500 }
-        );
+    } catch {
+        await recordOpsEvent({ eventType: 'payment.cod', status: 'failed' });
+        return serverFailure('cod.exception', 'Order creation failed');
     }
 }

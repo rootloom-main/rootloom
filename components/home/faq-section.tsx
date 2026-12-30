@@ -1,5 +1,6 @@
 'use client';
 
+import { serializeJsonLd } from '@/lib/utils/json-ld';
 import * as React from 'react';
 import {
     Accordion,
@@ -51,7 +52,7 @@ export default function FAQSection() {
             <Script
                 id="faq-schema"
                 type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+                dangerouslySetInnerHTML={{ __html: serializeJsonLd(faqSchema) }}
             />
             <div className="container mx-auto px-4 max-w-3xl">
                 <div className="text-center mb-12">

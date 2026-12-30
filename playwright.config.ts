@@ -60,6 +60,7 @@ export default defineConfig({
 
     /* Run your local dev server before starting the tests */
     webServer: {
+        env: { CRON_SECRET: 'playwright-only-local-cron' },
         command: 'node node_modules/next/dist/bin/next start -p 3100',
         url: 'http://127.0.0.1:3100',
         reuseExistingServer: false,

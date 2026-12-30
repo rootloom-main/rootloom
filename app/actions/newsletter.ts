@@ -12,7 +12,7 @@ export async function subscribeToNewsletter(email: string) {
     
     const validated = schema.safeParse({ email });
     if (!validated.success) {
-        return { error: validated.error.errors[0].message };
+        return { error: validated.error.issues[0].message };
     }
 
     const supabase = await createClient();

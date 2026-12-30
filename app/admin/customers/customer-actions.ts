@@ -1,5 +1,6 @@
 'use server';
 
+import { isAdmin } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/server';
 import { Resend } from 'resend';
 import { revalidatePath } from 'next/cache';
@@ -8,6 +9,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const AUDIENCE_ID = process.env.RESEND_AUDIENCE_ID;
 
 export async function syncCustomersToResend() {
+    if (!(await isAdmin())) return { success: false, error: 'Forbidden' };
     if (!process.env.RESEND_API_KEY) {
         return { success: false, error: 'RESEND_API_KEY is not configured.' };
     }
@@ -25,7 +27,7 @@ export async function syncCustomersToResend() {
         // Fetch all customers (profiles)
         const { data: customers, error: fetchError } = await supabase
             .from('profiles')
-            .select('email, full_name, phone')
+            .select('email, full_name')
             .not('email', 'is', null);
 
         if (fetchError) throw fetchError;
@@ -55,29 +57,32 @@ export async function syncCustomersToResend() {
                     // Check if it's "Already exists" - many APIs behave this way
                     // Resend documentation says it returns an error if contact exists.
                     // We might want to update instead, but 'create' is simpler for a first pass.
-                    console.error(`Error syncing ${customer.email}:`, syncError);
                     errorCount++;
                 } else {
                     syncedCount++;
                 }
-            } catch (e) {
-                console.error(`Failed to sync ${customer.email}`, e);
+            } catch {
                 errorCount++;
             }
         }
 
+        if (errorCount) {
+            console.error({ event: 'customers.sync_incomplete', syncedCount, errorCount });
+            return { success: false, error: `Synced ${syncedCount} customers. ${errorCount} could not be synced.` };
+        }
         revalidatePath('/admin/customers');
         return { 
             success: true, 
-            message: `Successfully synced ${syncedCount} customers. ${errorCount > 0 ? `${errorCount} failed (some may already exist).` : ''}` 
+            message: `Successfully synced ${syncedCount} customers.`
         };
-    } catch (error: any) {
-        console.error('Full Sync Error:', error);
-        return { success: false, error: error.message || 'An unexpected error occurred during sync.' };
+    } catch {
+        console.error({ event: 'customers.sync_failed' });
+        return { success: false, error: 'Customer sync failed' };
     }
 }
 
 export async function getAllCustomersForExport() {
+    if (!(await isAdmin())) return { success: false, error: 'Forbidden' };
     try {
         const supabase = await createAdminClient();
         const { data: customers, error } = await supabase
@@ -105,7 +110,8 @@ export async function getAllCustomersForExport() {
                 Orders: c.orders?.[0]?.count || 0
             }))
         };
-    } catch (error: any) {
-        return { success: false, error: error.message };
+    } catch {
+        console.error({ event: 'customers.export_failed' });
+        return { success: false, error: 'Customer export failed' };
     }
 }

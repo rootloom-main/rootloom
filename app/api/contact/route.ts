@@ -1,7 +1,17 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/rate-limit';
+
+import { z } from 'zod';
+
+const contactSchema = z.object({
+    name: z.string().trim().min(1).max(150).regex(/^[^\r\n]+$/),
+    email: z.string().trim().max(254).email(),
+    orderId: z.string().trim().max(100).nullish(),
+    message: z.string().trim().min(1).max(10000),
+});
 
 function escapeHtml(value: string) {
     return value
@@ -23,16 +33,11 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const { name, email, orderId, message } = await req.json();
-
-        // Validate basic input
-        if (!name || !email || !message) {
-            return NextResponse.json(
-                { success: false, message: 'Name, Email, and Message are required' },
-                { status: 400 }
-            );
+        const parsed = contactSchema.safeParse(await req.json().catch(() => null));
+        if (!parsed.success) {
+            return NextResponse.json({ success: false, message: 'Invalid contact details or message' }, { status: 400 });
         }
-
+        const { name, email, orderId, message } = parsed.data;
         const safeName = escapeHtml(String(name).trim());
         const safeEmail = escapeHtml(String(email).trim());
         const safeOrderId = orderId ? escapeHtml(String(orderId).trim()) : null;
@@ -53,11 +58,7 @@ export async function POST(req: NextRequest) {
             ]);
 
         if (dbError) {
-            console.error('Database error:', dbError);
-            return NextResponse.json(
-                { success: false, message: 'Could not save your message. Please try again.' },
-                { status: 500 }
-            );
+            return serverFailure('contact.save_failed', 'Could not save your message. Please try again.');
         }
 
         // 2. Send email using Resend (optional but recommended)
@@ -106,11 +107,7 @@ export async function POST(req: NextRequest) {
             success: true,
             message: 'Your message has been received by our concierge team.',
         });
-    } catch (error: any) {
-        console.error('Contact form error:', error);
-        return NextResponse.json(
-            { success: false, message: error.message || 'Something went wrong' },
-            { status: 500 }
-        );
+    } catch {
+        return serverFailure('contact.exception', 'Could not process your message');
     }
 }

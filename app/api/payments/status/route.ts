@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -25,28 +26,23 @@ export async function GET(req: NextRequest) {
     const supabase = createAdminClient() as any;
     const { data: order, error } = await supabase
       .from('orders')
-      .select('payment_status, order_number, user_id')
+      .select('payment_status, order_number')
       .eq('id', orderId)
-      .single();
+      .eq('user_id', user.id)
+      .maybeSingle();
 
-    if (error || !order) {
+    if (error) return serverFailure('payments.status_failed', 'Payment status unavailable');
+    if (!order) {
       return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
     }
 
-    if (order.user_id !== user.id) {
-      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-    }
 
     return NextResponse.json({
       success: true,
       paymentStatus: order.payment_status,
       orderNumber: order.order_number,
-    });
-  } catch (error: any) {
-    console.error('[Payments][Status] Error checking order status', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Server error' },
-      { status: 500 }
-    );
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return serverFailure('payments.status_exception', 'Payment status unavailable');
   }
 }

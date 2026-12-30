@@ -3,7 +3,8 @@ import { redirect } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Package, ExternalLink } from 'lucide-react';
 import { SuccessAnalytics } from './success-analytics';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createSSRClient } from '@/lib/utils/auth';
+import { isConfirmedOrder } from '@/lib/payments/confirmed-order';
 
 export default async function CheckoutSuccessPage({
     searchParams,
@@ -13,26 +14,26 @@ export default async function CheckoutSuccessPage({
     const resolvedSearchParams = await searchParams;
     const orderNumber = resolvedSearchParams.orderNumber;
 
-    if (!orderNumber) {
+    if (typeof orderNumber !== 'string' || !orderNumber) {
         redirect('/account/orders');
     }
 
-    // Query order items to log conversion purchases
-    let productIds: string[] = [];
-    try {
-        const supabase = (await createAdminClient()) as any;
-        const { data: order } = await supabase
-            .from('orders')
-            .select('id, order_items(product_id)')
-            .eq('order_number', orderNumber)
-            .single();
-
-        if (order?.order_items) {
-            productIds = order.order_items.map((item: any) => item.product_id);
-        }
-    } catch (err) {
-        console.error('Error fetching order items for success analytics:', err);
+    const supabase = await createSSRClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+        redirect('/auth/login?next=' + encodeURIComponent('/checkout/success?orderNumber=' + encodeURIComponent(orderNumber)));
     }
+    const { data: order, error } = await supabase.from('orders')
+        .select('status, payment_status, payment_id, order_items(product_id)')
+        .eq('user_id', user.id)
+        .eq('order_number', orderNumber)
+        .maybeSingle();
+    if (error) {
+        console.error({ event: 'checkout.confirmation_unavailable', code: error.code });
+        throw new Error('Order confirmation unavailable');
+    }
+    if (!order || !isConfirmedOrder(order)) redirect('/account/orders');
+    const productIds = (order.order_items || []).map(item => item.product_id);
 
     const deliveryDate = new Date();
     deliveryDate.setDate(deliveryDate.getDate() + 5);

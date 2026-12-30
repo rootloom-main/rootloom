@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -23,22 +24,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
+    const providerOrderId = body?.razorpay_order_id || body?.providerOrderId;
+    const providerPaymentId = body?.razorpay_payment_id || body?.providerPaymentId;
+    const signature = body?.razorpay_signature || body?.signature;
+    if (![providerOrderId, providerPaymentId, signature].every(v => typeof v === 'string' && v.length > 0 && v.length <= 128)) {
+      return NextResponse.json({ success: false, message: 'Invalid payment details' }, { status: 400 });
+    }
     const service = new PaymentService(createAdminClient() as any);
     const order = await service.finalizePayment({
-      providerOrderId: body.razorpay_order_id || body.providerOrderId,
-      providerPaymentId: body.razorpay_payment_id || body.providerPaymentId,
-      signature: body.razorpay_signature || body.signature,
+      providerOrderId, providerPaymentId, signature,
       userId: user.id,
       source: 'browser',
     });
 
     return NextResponse.json({ success: true, order });
-  } catch (error: any) {
-    console.error('[Payments][Verify] Failed to verify payment', error);
-    return NextResponse.json(
-      { success: false, message: 'Payment verification failed' },
-      { status: 400 }
-    );
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Payment has not been completed') {
+      return NextResponse.json({ success: false, message: 'Payment not yet captured' }, { status: 409 });
+    }
+    if (error instanceof Error && ['Invalid payment signature', 'Payment order mismatch', 'Payment attempt not found', 'Payment amount mismatch'].includes(error.message)) {
+      return NextResponse.json({ success: false, message: 'Payment verification failed' }, { status: 400 });
+    }
+    return serverFailure('payments.verify_failed', 'Payment verification unavailable');
   }
 }

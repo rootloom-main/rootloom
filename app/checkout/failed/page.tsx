@@ -54,7 +54,7 @@ function FailureContent() {
     // State
     const [isVerifying, setIsVerifying] = useState(() => {
         const r = getParam('reason');
-        if (r === 'network_error') return true;
+        if (r === 'network_error' || r === 'verification_failed') return true;
         
         if (typeof window !== 'undefined') {
             const storedUncertainId = sessionStorage.getItem('rootloom_failed_order_id');
@@ -66,6 +66,7 @@ function FailureContent() {
         return false;
     });
     const [verificationAttempts, setVerificationAttempts] = useState(0);
+    const [unconfirmed, setUnconfirmed] = useState(false);
     const [dateTimeString, setDateTimeString] = useState('');
 
     useEffect(() => {
@@ -95,21 +96,14 @@ function FailureContent() {
                 targetOrderId = orderId || sessionStorage.getItem('rootloom_failed_order_id') || '';
             }
 
-            if (!targetOrderId || targetOrderId === 'order_test_uncertain') {
-                // If it is the E2E mock test, simulate a verification timeout after 6 seconds
-                if (verificationAttempts >= 3) {
-                    setIsVerifying(false);
-                    if (typeof window !== 'undefined') {
-                        sessionStorage.removeItem('rootloom_failed_order_id');
-                    }
-                } else {
-                    setVerificationAttempts(prev => prev + 1);
-                }
+            if (!targetOrderId) {
+                setIsVerifying(false);
+                setUnconfirmed(true);
                 return;
             }
 
             try {
-                const res = await fetch(`/api/payments/status?order_id=${targetOrderId}`);
+                const res = await fetch(`/api/payments/status?order_id=${encodeURIComponent(targetOrderId)}`);
                 if (res.ok) {
                     const data = await res.json();
                     if (data.success) {
@@ -117,7 +111,7 @@ function FailureContent() {
                             if (typeof window !== 'undefined') {
                                 sessionStorage.removeItem('rootloom_failed_order_id');
                             }
-                            window.location.href = `/checkout/success?orderNumber=${data.orderNumber}`;
+                            window.location.href = `/checkout/success?orderNumber=${encodeURIComponent(data.orderNumber)}`;
                             return;
                         } else if (data.paymentStatus === 'failed') {
                             setIsVerifying(false);
@@ -133,7 +127,7 @@ function FailureContent() {
             }
 
             if (verificationAttempts >= 5) {
-                // Time out after 10 seconds of checking, show failure details
+                setUnconfirmed(true);
                 setIsVerifying(false);
                 if (typeof window !== 'undefined') {
                     sessionStorage.removeItem('rootloom_failed_order_id');
@@ -146,6 +140,16 @@ function FailureContent() {
         const timer = setTimeout(checkStatus, 2000);
         return () => clearTimeout(timer);
     }, [isVerifying, orderId, verificationAttempts]);
+
+    if (unconfirmed) {
+        return (
+            <div className="mx-auto max-w-xl px-6 py-20 text-center">
+                <h1 className="text-3xl font-serif">Payment status pending</h1>
+                <p className="my-6">We could not confirm your payment. Check your orders before paying again.</p>
+                <Button asChild><Link href="/account/orders">Check my orders</Link></Button>
+            </div>
+        );
+    }
 
     const retryHref = orderId ? `/checkout?order_id=${encodeURIComponent(orderId)}&retry=true` : '/checkout';
 
@@ -231,7 +235,7 @@ function FailureContent() {
                     </h1>
                     
                     <p className="text-stone-500 font-medium max-w-sm mx-auto leading-relaxed text-sm">
-                        We couldn&apos;t finalize your payment. No charges were made from your account.
+                        We couldn&apos;t finalize your payment. If you see a debit, check your orders before trying again.
                     </p>
                 </div>
 

@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PaymentService } from '@/lib/payments/service';
@@ -15,34 +16,49 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Invalid signature' }, { status: 400 });
     }
 
-    const event = JSON.parse(rawBody);
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ success: false, message: 'Invalid event' }, { status: 400 });
+    }
+    if (typeof event?.event !== 'string' || !event.event) {
+      return NextResponse.json({ success: false, message: 'Missing event type' }, { status: 400 });
+    }
     const paymentEntity = event?.payload?.payment?.entity;
     const providerOrderId = paymentEntity?.order_id || event?.payload?.order?.entity?.id;
 
-    if (!providerOrderId) {
+    const isCapture = ['payment.captured', 'order.paid'].includes(event.event);
+    const isFailure = event.event === 'payment.failed';
+    if (!isCapture && !isFailure) {
       return NextResponse.json({ success: true });
+    }
+
+    if (typeof providerOrderId !== 'string' || !providerOrderId ||
+        (isCapture && (typeof paymentEntity?.id !== 'string' || !paymentEntity.id))) {
+      return NextResponse.json({ success: false, message: 'Missing payment reference' }, { status: 400 });
     }
 
     const service = new PaymentService(createAdminClient() as any);
 
-    if (['payment.captured', 'order.paid'].includes(event.event) && paymentEntity?.id) {
+    if (isCapture) {
       await service.finalizePayment({
         providerOrderId,
         providerPaymentId: paymentEntity.id,
         signature: '',
         source: 'webhook',
       });
-    } else if (String(event.event || '').startsWith('payment.failed')) {
-      await service.recordFailure({
+    } else {
+      const result = await service.recordFailure({
         providerOrderId,
         providerPaymentId: paymentEntity?.id || null,
-        reason: paymentEntity?.error_description || 'webhook_payment_failed',
+        reason: 'webhook_payment_failed',
       });
+      if (!result) return serverFailure('payments.failure_unmatched', 'Payment record unavailable', 503);
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error('[Payments][Webhook] Processing failed', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+  } catch {
+    return serverFailure('payments.webhook_failed', 'Webhook processing failed');
   }
 }

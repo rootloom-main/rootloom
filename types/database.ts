@@ -199,6 +199,8 @@ export interface Database {
           product_id: string;
           rating: number;
           comment: string | null;
+          title: string | null;
+          images: string[] | null;
           is_approved: boolean;
           created_at: string;
           updated_at: string;
@@ -209,6 +211,8 @@ export interface Database {
           product_id: string;
           rating: number;
           comment?: string | null;
+          title?: string | null;
+          images?: string[] | null;
           is_approved?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -219,6 +223,8 @@ export interface Database {
           product_id?: string;
           rating?: number;
           comment?: string | null;
+          title?: string | null;
+          images?: string[] | null;
           is_approved?: boolean;
           created_at?: string;
           updated_at?: string;

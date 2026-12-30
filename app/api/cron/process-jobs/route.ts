@@ -1,3 +1,4 @@
+import { serverFailure } from '@/lib/server-failure';
 import { processNextJob } from '@/lib/jobs';
 import { NextResponse } from 'next/server';
 import { verifyCronRequest } from '@/lib/cron-auth';
@@ -11,12 +12,16 @@ export async function GET(request: Request) {
             return cronAuth.response;
         }
 
-        // Process one job per invocation. 
-        // In a real scenario, you might want to process a batch or loop until time runs out.
-        await processNextJob();
+        const result = await processNextJob();
+        if (result && 'retryAt' in result && result.retryAt) {
+            return serverFailure('jobs.retry_scheduled', 'Job retry scheduled', 503);
+        }
+        if (result?.failed) {
+            return serverFailure('jobs.failed', 'Job processing failed');
+        }
 
         return NextResponse.json({ success: true });
-    } catch (error: any) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+    } catch {
+        return serverFailure('jobs.exception', 'Job processing failed');
     }
 }
