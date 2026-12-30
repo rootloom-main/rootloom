@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { CheckCircle2, Package, ExternalLink } from 'lucide-react';
 import { SuccessAnalytics } from './success-analytics';
 import { createAdminClient } from '@/lib/supabase/server';
+import { getCurrentUser } from '@/lib/utils/auth';
+import { buildPurchaseEvent, type PurchaseEvent } from '@/lib/analytics/purchase';
 
 export default async function CheckoutSuccessPage({
     searchParams,
@@ -19,16 +21,28 @@ export default async function CheckoutSuccessPage({
 
     // Query order items to log conversion purchases
     let productIds: string[] = [];
+    let purchaseEvent: PurchaseEvent | null = null;
     try {
         const supabase = (await createAdminClient()) as any;
         const { data: order } = await supabase
             .from('orders')
-            .select('id, order_items(product_id)')
+            .select(`
+                id, user_id, order_number, status, payment_status, payment_id, total, shipping_cost, coupon_code,
+                order_items(
+                    product_id, quantity, price,
+                    product:products(name),
+                    variant:product_variants(size, color)
+                )
+            `)
             .eq('order_number', orderNumber)
             .single();
 
         if (order?.order_items) {
             productIds = order.order_items.map((item: any) => item.product_id);
+        }
+
+        if (order) {
+            purchaseEvent = buildPurchaseEvent(order, (await getCurrentUser())?.id);
         }
     } catch (err) {
         console.error('Error fetching order items for success analytics:', err);
@@ -49,6 +63,7 @@ export default async function CheckoutSuccessPage({
                 recoveredVia={resolvedSearchParams.recovered_via}
                 retryCount={resolvedSearchParams.retry_count}
                 productIds={productIds}
+                purchaseEvent={purchaseEvent}
             />
             <div className="mx-auto max-w-3xl">
                 <div className="overflow-hidden rounded-sm border-t-8 border-green-600 bg-white shadow-sm">
