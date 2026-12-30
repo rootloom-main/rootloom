@@ -10,6 +10,7 @@ import NextDynamic from 'next/dynamic';
 import RecentlyViewed from '@/components/product/recently-viewed';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Slash } from 'lucide-react';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 const Reviews = NextDynamic(() => import('@/components/product/reviews'), {
   loading: () => <div className="h-40 animate-pulse bg-stone-100 rounded-xl" />
@@ -82,7 +83,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         totalReviews
       : 0;
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rootloom.in';
+  const siteUrl = SEO_SITE_URL;
 
   return (
     <div className="pb-16 bg-white w-full max-w-full">

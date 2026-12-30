@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 import { unstable_cache } from 'next/cache';
 import { ShopContent } from './shop-content';
 import { createClient } from '@/lib/supabase/server';
@@ -26,7 +27,7 @@ export async function generateMetadata({
     title,
     description,
     alternates: {
-      canonical: category ? `https://rootloom.in/shop?category=${category}` : 'https://rootloom.in/shop',
+      canonical: category ? `${SEO_SITE_URL}/shop?category=${category}` : `${SEO_SITE_URL}/shop`,
     },
   };
 }

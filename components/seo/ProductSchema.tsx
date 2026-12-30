@@ -1,4 +1,5 @@
 import React from 'react';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 export interface ProductSchemaProps {
   product: {
@@ -45,7 +46,7 @@ export function ProductSchema({
   product,
   reviews = [],
   aggregateRating,
-  siteUrl = 'https://rootloom.in',
+  siteUrl = SEO_SITE_URL,
 }: ProductSchemaProps) {
   const canonicalUrl = `${siteUrl}/product/${product.slug}`;
   const price = product.salePrice ?? product.basePrice;
