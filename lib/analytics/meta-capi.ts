@@ -91,6 +91,9 @@ export async function sendMetaServerEvent(event: MetaServerEvent) {
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       console.error(`[Meta CAPI] ${event.name} rejected`, response.status, body?.error?.message);
+    } else if (event.name === 'Purchase') {
+      // Only sales are logged, so each order can be checked without filling the logs.
+      console.info(`[Meta CAPI] Purchase accepted ${event.id}`);
     }
     return response.ok;
   } catch (error) {
@@ -107,7 +110,7 @@ export async function sendMetaPurchase(supabase: SupabaseClient, orderId: string
   if (!isMetaCapiEnabled()) return false;
 
   try {
-    const { data: order } = await supabase
+    const { data: order, error: orderError } = await supabase
       .from('orders')
       .select(`
         id, user_id, order_number, status, payment_status, payment_id, total, shipping_cost, coupon_code,
@@ -115,10 +118,16 @@ export async function sendMetaPurchase(supabase: SupabaseClient, orderId: string
         order_items(product_id, quantity, price)
       `)
       .eq('id', orderId)
-      .single() as { data: any };
+      .single() as { data: any; error: any };
 
     const purchase = buildPurchaseEvent(order, order?.user_id);
-    if (!purchase) return false;
+    if (!purchase) {
+      console.warn(
+        `[Meta CAPI] Purchase skipped ${order?.order_number || orderId}`,
+        orderError?.message || `status=${order?.status} payment_status=${order?.payment_status}`,
+      );
+      return false;
+    }
 
     const [{ data: account }, context] = await Promise.all([
       supabase.auth.admin.getUserById(order.user_id),

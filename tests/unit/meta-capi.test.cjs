@@ -95,3 +95,14 @@ test('unpaid orders and a missing token send nothing, and Meta being down never 
   global.fetch = async () => { throw new Error('down'); };
   assert.equal(await sendMetaPurchase(database(order), 'o1', {}), false);
 });
+
+test('each purchase logs whether it was accepted or why it was skipped, without personal details', async (t) => {
+  const lines = [];
+  for (const level of ['info', 'warn']) t.mock.method(console, level, (...args) => lines.push(args.join(' ')));
+  await sendMetaPurchase(database(order), 'o1', {});
+  await sendMetaPurchase(database({ ...order, payment_status: 'failed' }), 'o1', {});
+  assert.deepEqual(lines, [
+    '[Meta CAPI] Purchase accepted ORD1',
+    '[Meta CAPI] Purchase skipped ORD1 status=processing payment_status=failed',
+  ]);
+});
