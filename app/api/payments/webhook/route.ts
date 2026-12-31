@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PaymentService } from '@/lib/payments/service';
 import { getPaymentProvider } from '@/lib/payments/providers';
+import { sendMetaPurchase } from '@/lib/analytics/meta-capi';
 
 export const runtime = 'nodejs';
 
@@ -23,15 +24,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    const service = new PaymentService(createAdminClient() as any);
+    const adminSupabase = createAdminClient() as any;
+    const service = new PaymentService(adminSupabase);
 
     if (['payment.captured', 'order.paid'].includes(event.event) && paymentEntity?.id) {
-      await service.finalizePayment({
+      const order = await service.finalizePayment({
         providerOrderId,
         providerPaymentId: paymentEntity.id,
         signature: '',
         source: 'webhook',
       });
+      // Covers shoppers who close the page before the confirmation loads.
+      after(() => sendMetaPurchase(adminSupabase, order.orderId));
     } else if (String(event.event || '').startsWith('payment.failed')) {
       await service.recordFailure({
         providerOrderId,

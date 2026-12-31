@@ -1,3 +1,4 @@
+import { META_PIXEL_ID } from '@/lib/analytics/meta-pixel-id';
 import type { Metadata } from 'next';
 import './globals.css';
 import { StoreShell } from '@/components/layout/store-shell';
@@ -132,7 +133,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','${GTM_ID}');`;
 
-const META_PIXEL_ID = '29790787317251638';
 
 // The Pixel is installed here, so do not add it again as a GTM tag.
 const metaPixelScript = `!function(f,b,e,v,n,t,s)

@@ -78,7 +78,6 @@ export function SuccessAnalytics({
         w.fbq?.('track', 'Purchase', {
             value,
             currency,
-            content_type: 'product',
             content_ids: items.map((item) => item.item_id),
             contents: items.map((item) => ({ id: item.item_id, quantity: item.quantity, item_price: item.price })),
             num_items: items.reduce((sum, item) => sum + item.quantity, 0),

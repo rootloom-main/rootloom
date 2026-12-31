@@ -7,6 +7,7 @@ import { validateCouponLogic } from '@/lib/coupon';
 import { recordOpsEvent } from '@/lib/ops-events';
 import { getPaymentProvider } from '@/lib/payments/providers';
 import type { CheckoutItem, PaymentVerificationInput } from '@/lib/payments/types';
+import type { MetaBrowserContext } from '@/lib/analytics/meta-capi';
 
 const ORDER_PAYMENT_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -29,6 +30,7 @@ type StartCheckoutInput = {
   orderId?: string;
   checkoutSource?: 'BUY_NOW' | 'CART';
   buyNowItem?: BuyNowItem;
+  metaBrowserContext?: MetaBrowserContext;
 };
 
 type FinalizeInput = PaymentVerificationInput & {
@@ -459,6 +461,7 @@ export class PaymentService {
           purchased_product_ids: purchasedProductIds,
           purchased_variant_ids: purchasedVariantIds,
           order_number: order.order_number,
+          ...(input.metaBrowserContext ? { meta_browser_context: input.metaBrowserContext } : {}),
         },
       } as any);
 

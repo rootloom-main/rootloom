@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PaymentService } from '@/lib/payments/service';
+import { isMetaCapiEnabled, readMetaBrowserContext } from '@/lib/analytics/meta-capi';
 
 export const runtime = 'nodejs';
 
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
       orderId: body.orderId || undefined,
       checkoutSource,
       buyNowItem: checkoutSource === 'BUY_NOW' ? body.buyNowItem : undefined,
+      metaBrowserContext: isMetaCapiEnabled() ? readMetaBrowserContext(req) : undefined,
     });
 
     return NextResponse.json({ success: true, checkout });
