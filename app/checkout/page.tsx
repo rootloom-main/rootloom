@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatPrice } from '@/lib/utils/format';
 import { getProductPrice } from '@/lib/utils/pricing';
+import { trackFunnelEvent } from '@/lib/analytics/ecommerce';
 import { toast } from 'sonner';
 import { Loader2, Check, Plus, ShieldCheck, ShoppingBag, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/components/auth/supabase-auth-provider';
@@ -269,6 +270,26 @@ export default function CheckoutPage() {
       }
     }
   }, [user, authLoading, isLoading, selectedCount, router, isProcessingPayment, retryOrderId, checkoutSource, isCheckoutSourceReady]);
+
+  // Report the checkout to GA4 and Meta once per visit. Payment retries are not new checkouts.
+  const hasTrackedCheckout = useRef(false);
+  useEffect(() => {
+    if (hasTrackedCheckout.current || retryOrderId || !isCheckoutSourceReady || authLoading || !user) return;
+    if (checkoutSource === 'CART' && isLoading) return;
+
+    const items = checkoutSource === 'BUY_NOW' && buyNowItem
+      ? [{ id: buyNowItem.productId, name: buyNowItem.name, quantity: Number(buyNowItem.quantity), price: Number(buyNowItem.price) }]
+      : selectedCart.map((item) => ({
+          id: item.product_id,
+          name: item.product?.name,
+          quantity: item.quantity,
+          price: getProductPrice(item.product, item.variant),
+        }));
+    if (items.length === 0) return;
+
+    hasTrackedCheckout.current = true;
+    trackFunnelEvent('InitiateCheckout', items);
+  }, [retryOrderId, isCheckoutSourceReady, authLoading, user, isLoading, checkoutSource, buyNowItem, selectedCart]);
 
   // Load saved addresses
   useEffect(() => {

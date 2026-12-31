@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 import { useCart } from '@/components/providers/cart-provider';
 import { captureEvent } from '@/lib/analytics/capture';
-import { GA4_MEASUREMENT_ID, type PurchaseEvent } from '@/lib/analytics/purchase';
+import { sendGa4Event } from '@/lib/analytics/ecommerce';
+import type { PurchaseEvent } from '@/lib/analytics/purchase';
 
 export function SuccessAnalytics({
     recoveredVia,
@@ -67,14 +68,8 @@ export function SuccessAnalytics({
             // Storage can be blocked; GA4 also de-duplicates by transaction_id.
         }
 
-        const w = window as Window & { dataLayer?: unknown[]; fbq?: (...args: unknown[]) => void };
-        const dataLayer = (w.dataLayer = w.dataLayer || []);
-        // Google only recognises gtag commands pushed as an `arguments` object, not as an array.
-        function gtag(..._args: unknown[]) {
-            dataLayer.push(arguments);
-        }
-        gtag('event', purchaseEvent.event, {
-            send_to: GA4_MEASUREMENT_ID,
+        const w = window as Window & { fbq?: (...args: unknown[]) => void };
+        sendGa4Event(purchaseEvent.event, {
             payment_type: purchaseEvent.payment_type,
             ...purchaseEvent.ecommerce,
         });

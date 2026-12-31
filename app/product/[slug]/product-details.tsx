@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useCart } from '@/components/providers/cart-provider';
 import { captureEvent } from '@/lib/analytics/capture';
+import { trackFunnelEvent } from '@/lib/analytics/ecommerce';
 import { formatPrice } from '@/lib/utils/format';
 import { useAuth } from '@/components/auth/supabase-auth-provider';
 import { getProductPrice, calculateMRP, calculateDiscountPercentage } from '@/lib/utils/pricing';
@@ -108,6 +109,7 @@ export function ProductDetails({
   const [isBuying, setIsBuying] = useState(false);
 
   const sizeContainerRef = useRef<HTMLDivElement>(null);
+  const viewedProductId = useRef<string | null>(null);
   const [highlightSize, setHighlightSize] = useState(false);
   const [pendingAction, setPendingAction] = useState<'BUY_NOW' | 'ADD_TO_CART' | null>(null);
 
@@ -211,6 +213,12 @@ export function ProductDetails({
       price: product.base_price,
       category: product.category?.name
     });
+    if (viewedProductId.current !== product.id) {
+      viewedProductId.current = product.id;
+      trackFunnelEvent('ViewContent', [
+        { id: product.id, name: product.name, quantity: 1, price: Number(product.base_price) || 0 },
+      ]);
+    }
     try {
       const stored = localStorage.getItem('recentlyViewed');
       let viewedProducts = stored ? JSON.parse(stored) : [];
