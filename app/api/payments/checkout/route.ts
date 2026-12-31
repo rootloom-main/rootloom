@@ -3,6 +3,7 @@ import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CouponValidationError, PaymentService } from '@/lib/payments/service';
 import { serverFailure } from '@/lib/server-failure';
+import { isMetaCapiEnabled, readMetaBrowserContext } from '@/lib/analytics/meta-capi';
 
 export const runtime = 'nodejs';
 
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
       orderId: body.orderId || undefined,
       checkoutSource,
       buyNowItem: checkoutSource === 'BUY_NOW' ? body.buyNowItem : undefined,
+      metaBrowserContext: isMetaCapiEnabled() ? readMetaBrowserContext(req) : undefined,
     });
 
     return NextResponse.json({ success: true, checkout });

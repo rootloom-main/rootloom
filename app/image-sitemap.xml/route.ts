@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,7 @@ function escapeXml(str: string): string {
 
 export async function GET() {
   const supabase = createAdminClient();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rootloom.in';
+  const siteUrl = SEO_SITE_URL;
 
   const { data: products } = await supabase
     .from('products')

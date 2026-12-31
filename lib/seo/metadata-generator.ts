@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 export interface ProductMetadataInput {
   name: string;
@@ -18,7 +19,7 @@ export interface ProductMetadataInput {
  * Google SERP limits, Perplexity/AI Search citation formats, and OpenGraph/Twitter standards.
  */
 export function generateProductMetadata(product: ProductMetadataInput): Metadata {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rootloom.in';
+  const siteUrl = SEO_SITE_URL;
   const canonicalUrl = `${siteUrl}/product/${product.slug}`;
 
   // Title Formula: [Product Name] - [Category] [Gender] | Root & Loom

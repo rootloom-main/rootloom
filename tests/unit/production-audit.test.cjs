@@ -76,6 +76,7 @@ test('webhook rejects invalid signatures and malformed JSON before creating a cl
   for (const valid of [false,true]) {
     let touched = false;
     const {POST} = load('app/api/payments/webhook/route.ts', {
+      '@/lib/analytics/meta-capi': {},
       '@/lib/payments/providers': {getPaymentProvider:()=>({verifyWebhook:()=>valid})},
       '@/lib/payments/service': {},
       '@/lib/supabase/admin': {createAdminClient:()=>{touched=true;}},
@@ -142,6 +143,8 @@ test('COD retry only records success after an owned conditional update', async (
       update:()=>{writing=true;return query;},maybeSingle:async()=>writing ? write :
         {data:{id:'o',order_number:'x',status:'pending',payment_status:'failed'}}};
     const {POST} = load('app/api/checkout/cod/route.ts',{
+      '@/lib/analytics/meta-capi': {readMetaBrowserContext:()=>({})},
+      'next/server': {...require('next/server'),after:()=>{}},
       '@/lib/utils/auth':{createSSRClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'u'}}})}})},
       '@/lib/supabase/admin':{createAdminClient:()=>query},'@/lib/whatsapp':{},'@/lib/coupon':{},
       '@/lib/order-processing':{},'@/lib/marketing-attribution':{},'@/lib/ops-events':{recordOpsEvent:async()=>{events++;}},

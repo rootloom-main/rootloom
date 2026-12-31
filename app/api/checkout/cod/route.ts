@@ -1,5 +1,5 @@
 import { serverFailure } from '@/lib/server-failure';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendOrderConfirmationWhatsApp } from '@/lib/whatsapp';
@@ -7,6 +7,7 @@ import { validateCouponLogic } from '@/lib/coupon';
 import { processOrderCreation } from '@/lib/order-processing';
 import { getMarketingAttribution } from '@/lib/marketing-attribution';
 import { recordOpsEvent } from '@/lib/ops-events';
+import { readMetaBrowserContext, sendMetaPurchase } from '@/lib/analytics/meta-capi';
 
 export const runtime = 'nodejs';
 
@@ -51,6 +52,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ success: false, message: 'Invalid checkout data' }, { status: 400 });
         }
         const { addressId, couponCode, selectedItemIds, orderId = null, checkoutSource: rawCheckoutSource, buyNowItem: rawBuyNowItem } = body;
+        const metaBrowserContext = readMetaBrowserContext(req);
         const checkoutSource = rawCheckoutSource === 'BUY_NOW' ? 'BUY_NOW' : 'CART';
         let buyNowItem: BuyNowItem | undefined;
         try {
@@ -114,6 +116,7 @@ export async function POST(req: NextRequest) {
                 orderId,
                 paymentId: codPaymentId,
             });
+            after(() => sendMetaPurchase(adminSupabase as any, order.id, metaBrowserContext));
 
             return NextResponse.json({
                 success: true,
@@ -297,6 +300,7 @@ export async function POST(req: NextRequest) {
                 checkout_source: checkoutSource || 'CART',
             },
         }).catch((error) => console.error('Failed to record COD ops event:', error));
+        after(() => sendMetaPurchase(adminSupabase as any, order.id, metaBrowserContext));
 
         return NextResponse.json({
             success: true,

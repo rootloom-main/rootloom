@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://rootloom.in';
+  const baseUrl = SEO_SITE_URL;
 
   return {
     rules: [

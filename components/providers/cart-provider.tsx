@@ -11,6 +11,7 @@ import {
   clearCart as clearCartAction,
   mergeCart
 } from '@/lib/actions/cart';
+import { trackFunnelEvent } from '@/lib/analytics/ecommerce';
 import dynamic from 'next/dynamic';
 
 const MiniCartPreview = dynamic(() => import('@/components/layout/mini-cart-preview').then(mod => mod.MiniCartPreview), { ssr: false });
@@ -234,6 +235,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
 
+    const trackAddToCart = () => trackFunnelEvent('AddToCart', [{
+      id: productId,
+      name: productData?.name,
+      quantity: requestedQuantity,
+      price: Number(productData?.base_price || 0) + Number(variantData?.price_adjustment || 0),
+    }]);
+
     if (!user) {
       // Guest Logic
       const guestCart = getGuestCart();
@@ -275,6 +283,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       saveGuestCart(updatedCart);
       setCart(updatedCart);
+      trackAddToCart();
       setIsMiniCartOpen(true);
       toast.success('Added to your bag!');
       return;
@@ -283,6 +292,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const result = await addToCartAction(productId, variantId, requestedQuantity);
       if (!result.success) throw new Error(result.message);
+      trackAddToCart();
 
       await fetchCart();
       const newCartData = await getCart();

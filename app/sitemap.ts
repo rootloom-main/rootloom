@@ -1,7 +1,8 @@
 import { MetadataRoute } from 'next';
 import { ProductService } from '@/lib/services/productService';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://rootloom.in';
+const BASE_URL = SEO_SITE_URL;
 
 export const revalidate = 3600; // ISR cache 1 hour
 

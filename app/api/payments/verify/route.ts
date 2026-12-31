@@ -1,9 +1,10 @@
 import { serverFailure } from '@/lib/server-failure';
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { createSSRClient } from '@/lib/utils/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PaymentService } from '@/lib/payments/service';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { readMetaBrowserContext, sendMetaPurchase } from '@/lib/analytics/meta-capi';
 
 export const runtime = 'nodejs';
 
@@ -31,12 +32,16 @@ export async function POST(req: NextRequest) {
     if (![providerOrderId, providerPaymentId, signature].every(v => typeof v === 'string' && v.length > 0 && v.length <= 128)) {
       return NextResponse.json({ success: false, message: 'Invalid payment details' }, { status: 400 });
     }
-    const service = new PaymentService(createAdminClient() as any);
+    const adminSupabase = createAdminClient() as any;
+    const service = new PaymentService(adminSupabase);
     const order = await service.finalizePayment({
       providerOrderId, providerPaymentId, signature,
       userId: user.id,
       source: 'browser',
     });
+
+    const browserContext = readMetaBrowserContext(req);
+    after(() => sendMetaPurchase(adminSupabase, order.orderId, browserContext));
 
     return NextResponse.json({ success: true, order });
   } catch (error) {

@@ -1,4 +1,5 @@
 import { serializeJsonLd } from '@/lib/utils/json-ld';
+import { META_PIXEL_ID } from '@/lib/analytics/meta-pixel-id';
 import type { Metadata } from 'next';
 import './globals.css';
 import { StoreShell } from '@/components/layout/store-shell';
@@ -7,16 +8,17 @@ import { CartProvider } from '@/components/providers/cart-provider';
 import { WishlistProvider } from '@/components/providers/wishlist-provider';
 import { Toaster } from '@/components/ui/sonner';
 import { ServiceWorkerCleanup } from '@/components/utils/service-worker-cleanup';
+import { SEO_SITE_URL } from '@/lib/seo/site-url';
 
 export const metadata: Metadata = {
-	metadataBase: new URL('https://rootloom.in'),
+	metadataBase: new URL(SEO_SITE_URL),
 	title: 'Root & Loom | Rooted in Vibes. Loomed for the Journey.',
 	description: 'Sustainable streetwear with main character energy. Weaving Gen Z heritage into modern drip. Ethical, viral, and crafted for your aesthetic journey.',
 	keywords: ['Aesthetic Streetwear', 'Sustainable Fashion Gen Z', 'Main Character Energy Clothes', 'Ethical Drip', 'Root & Loom Heritage', 'Viral Fashion 2026', 'Y2K Revival', 'Eco-conscious Luxury'],
 	openGraph: {
 		title: 'Root & Loom | Rooted in Vibes. Loomed for the Journey.',
 		description: 'Sustainable streetwear with main character energy. Ethical drip for the contemporary journey.',
-		url: 'https://rootloom.in',
+		url: SEO_SITE_URL,
 		siteName: 'Root & Loom',
 		images: [
 			{
@@ -48,7 +50,8 @@ export const metadata: Metadata = {
 		},
 	},
 	alternates: {
-		canonical: 'https://rootloom.in',
+		// Resolves to each page's own path; a fixed URL here would mark every page as a copy of the homepage.
+		canonical: './',
 	},
 	manifest: '/manifest.json',
 };
@@ -68,8 +71,8 @@ const jsonLd = {
 	'@context': 'https://schema.org',
 	'@type': 'Organization',
 	name: 'Root & Loom',
-	url: 'https://rootloom.in',
-	logo: 'https://rootloom.in/logo.png',
+	url: SEO_SITE_URL,
+	logo: `${SEO_SITE_URL}/logo.png`,
 	sameAs: [
 		'https://instagram.com/rootloom.in',
 		'https://facebook.com/share/1D1ZrHGpBb',
@@ -81,9 +84,9 @@ const localBusinessJsonLd = {
 	'@context': 'https://schema.org',
 	'@type': 'ClothingStore',
 	name: 'Root & Loom',
-	url: 'https://rootloom.in',
-	logo: 'https://rootloom.in/logo.png',
-	image: 'https://rootloom.in/hero.png',
+	url: SEO_SITE_URL,
+	logo: `${SEO_SITE_URL}/logo.png`,
+	image: `${SEO_SITE_URL}/hero.png`,
 	description: 'The premier online destination for aesthetic streetwear and sustainable fashion.',
 	telephone: '+919913555532',
 	address: {
@@ -114,10 +117,10 @@ const websiteJsonLd = {
 	'@context': 'https://schema.org',
 	'@type': 'WebSite',
 	name: 'Root & Loom',
-	url: 'https://rootloom.in',
+	url: SEO_SITE_URL,
 	potentialAction: {
 		'@type': 'SearchAction',
-		target: 'https://rootloom.in/shop?search={search_term_string}',
+		target: `${SEO_SITE_URL}/shop?search={search_term_string}`,
 		'query-input': 'required name=search_term_string',
 	},
 };
@@ -131,7 +134,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','${GTM_ID}');`;
 
-const META_PIXEL_ID = '29790787317251638';
 
 // The Pixel is installed here, so do not add it again as a GTM tag.
 const metaPixelScript = `!function(f,b,e,v,n,t,s)
